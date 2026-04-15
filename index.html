@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AR Motion Pro</title>
+    <style>
+        body { font-family: Arial, sans-serif; }
+        #output { width: 100%; height: 300px; border: 1px solid #000; margin-top: 10px; }
+    </style>
+</head>
+<body>
+    <h1>AR Motion Pro</h1>
+    <textarea id="textInput" placeholder="Enter text for video generation..." rows="5" cols="50"></textarea><br/>
+    <button id="generateVideo">Generate Video</button>
+    <div id="output"></div>
+    <script>
+        const output = document.getElementById('output');
+        const textInput = document.getElementById('textInput');
+        const generateVideoButton = document.getElementById('generateVideo');
+
+        // IndexedDB setup
+        let db;
+        const request = indexedDB.open('ARMotionProDB', 1);
+
+        request.onupgradeneeded = function(event) {
+            db = event.target.result;
+            db.createObjectStore('videos', { keyPath: 'id' });
+        };
+
+        request.onsuccess = function(event) {
+            db = event.target.result;
+            output.innerHTML += '<p>Database initialized.</p>';
+        };
+
+        // Generate video function
+        generateVideoButton.addEventListener('click', () => {
+            const inputText = textInput.value;
+            if (inputText) {
+                fetch('https://api.huggingface.co/v1/generate', {  // Replace with the correct endpoint
+                    method: 'POST',
+                    headers: {
+                        'Authorization': 'Bearer YOUR_HUGGING_FACE_API_KEY',
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({ text: inputText })
+                })
+                .then(response => response.json())
+                .then(data => {
+                    const videoUrl = data.video_url; // Adjust according to the actual API response
+                    output.innerHTML += `<video controls src="${videoUrl}"></video>`;
+                    saveVideoInDB(videoUrl);
+                })
+                .catch(err => {
+                    console.error('Error:', err);
+                    output.innerHTML += '<p>Error generating video.</p>';
+                });
+            }
+        });
+
+        // Save video URL to IndexedDB
+        function saveVideoInDB(videoUrl) {
+            const transaction = db.transaction(['videos'], 'readwrite');
+            const store = transaction.objectStore('videos');
+            const videoData = { id: new Date().getTime(), url: videoUrl };
+            store.add(videoData);
+            output.innerHTML += '<p>Video saved to database.</p>';
+        }
+    </script>
+</body>
+</html>
